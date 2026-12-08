@@ -1,0 +1,16 @@
+{
+  "name": "flat-plate-boundary-layer-studio",
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.4"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}
