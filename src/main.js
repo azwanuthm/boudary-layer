@@ -2,11 +2,15 @@
 // Pengurusan State, Gelung Animasi 60 FPS Berpusat, Mod Uji Pemahaman & Integrasi 4 Tab P&P
 
 import {
-  FLUIDS,
+  getFluidAtFilmTemp,
   PRESETS,
   solveFlatPlate,
   compareConfigurations,
   thermalToVelRatio,
+  formatDrag,
+  formatShear,
+  formatHeatRate,
+  formatFlux,
 } from './physics.js';
 import {
   FlatPlateSimulation,
@@ -65,6 +69,7 @@ const state = {
   paused: false,
   showTrails: true,
   showThermalLayer: true,
+  showSublayer: true,
   showTangent: true,
   quizMode: false,
   lockAnalogyY: false,
@@ -196,8 +201,9 @@ function updatePresetHighlight() {
 }
 
 function syncControlsFromState() {
-  const fl = FLUIDS[state.fluid];
+  const fl = getFluidAtFilmTemp(state.fluid, state.Ts, state.Tinf);
   $('badgeFluidPr').textContent = `Pr = ${fl.Pr < 0.1 ? fl.Pr.toFixed(4) : fl.Pr.toFixed(2)}`;
+  $('badgeFluidTfilm').textContent = `${fl.T_film.toFixed(1)}°C${fl.outOfRange ? ' (kapit)' : ''}`;
 
   document.querySelectorAll('.fluid-btn').forEach((btn) => {
     const active = btn.dataset.fluid === state.fluid;
@@ -211,7 +217,7 @@ function syncControlsFromState() {
     : 'py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200';
 
   $('btnEdgeTripped').className = state.tripped
-    ? 'py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-rose-600 text-white border-rose-700 shadow-sm'
+    ? 'py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-violet-600 text-white border-violet-700 shadow-sm'
     : 'py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200';
 
   $('inpUinf').value = roundNice(state.uInf);
@@ -231,11 +237,11 @@ function syncControlsFromState() {
   $('lblTinfVal').textContent = `${state.Tinf}°C`;
 
   $('fluidPropsMini').innerHTML = `
-    <div>&rho;: <b>${fl.rho}</b> kg/m³</div>
+    <div>&rho;: <b>${fl.rho.toFixed(fl.rho < 10 ? 3 : 1)}</b> kg/m³</div>
     <div>&nu;: <b>${fl.nu.toExponential(2)}</b> m²/s</div>
     <div>&mu;: <b>${fl.mu.toExponential(2)}</b> Pa·s</div>
-    <div>k: <b>${fl.k}</b> W/m·K</div>
-    <div>C<sub>p</sub>: <b>${fl.cp}</b> J/kg·K</div>
+    <div>k: <b>${fl.k.toFixed(fl.k < 1 ? 4 : 2)}</b> W/m·K</div>
+    <div>C<sub>p</sub>: <b>${Math.round(fl.cp)}</b> J/kg·K</div>
     <div>&alpha;: <b>${fl.alpha.toExponential(2)}</b> m²/s</div>
   `;
 
@@ -303,6 +309,11 @@ function bindEvents() {
   $('chkTangent').addEventListener('change', (e) => {
     state.showTangent = e.target.checked;
     if (currentRes) charts.update(currentRes, { showTangent: state.showTangent });
+  });
+
+  $('chkSublayer').addEventListener('change', (e) => {
+    state.showSublayer = e.target.checked;
+    mainSim.setOptions({ showSublayer: state.showSublayer });
   });
 
   $('btnFullscreen').addEventListener('click', () => {
@@ -476,8 +487,21 @@ function recomputeAndRender() {
   currentRes = solveFlatPlate(state);
   currentComp = compareConfigurations(state);
 
+  const fl = currentRes.fluid;
   const p = currentRes.probe;
   const L = currentRes.params.L;
+
+  // Kemas kini lencana T_f, Pr & ringkasan sifat dinamik apabila T_s atau T_inf berubah
+  $('badgeFluidPr').textContent = `Pr = ${fl.Pr < 0.1 ? fl.Pr.toFixed(4) : fl.Pr.toFixed(2)}`;
+  $('badgeFluidTfilm').textContent = `${fl.T_film.toFixed(1)}°C${fl.outOfRange ? ' (kapit)' : ''}`;
+  $('fluidPropsMini').innerHTML = `
+    <div>&rho;: <b>${fl.rho.toFixed(fl.rho < 10 ? 3 : 1)}</b> kg/m³</div>
+    <div>&nu;: <b>${fl.nu.toExponential(2)}</b> m²/s</div>
+    <div>&mu;: <b>${fl.mu.toExponential(2)}</b> Pa·s</div>
+    <div>k: <b>${fl.k.toFixed(fl.k < 1 ? 4 : 2)}</b> W/m·K</div>
+    <div>C<sub>p</sub>: <b>${Math.round(fl.cp)}</b> J/kg·K</div>
+    <div>&alpha;: <b>${fl.alpha.toExponential(2)}</b> m²/s</div>
+  `;
 
   // Prob slider & header
   $('rngProbe').value = Math.round((p.x / L) * 100);
@@ -497,12 +521,13 @@ function recomputeAndRender() {
     $('profileSubLbl').textContent = `Peralihan (α=${p.alpha.toFixed(2)})`;
     $('profileSubLbl').className = 'text-[10px] font-bold text-amber-700';
   } else {
-    rBadge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200';
+    rBadge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-900 border border-violet-300';
     $('profileSubLbl').textContent = 'Bergelora (1/7 + Sublapisan)';
-    $('profileSubLbl').className = 'text-[10px] font-bold text-rose-700';
+    $('profileSubLbl').className = 'text-[10px] font-bold text-violet-700';
   }
 
-  // Bacaan Prob Maya (disembunyikan dalam Quiz Mode)
+  // Bacaan Prob Maya & Bar Tajuk Graf 1 (disembunyikan dalam Quiz Mode)
+  $('g1ProbX').textContent = `${p.x.toFixed(2)}m`;
   if (state.quizMode) {
     $('prRe').textContent = '???';
     $('prDelta').textContent = '???';
@@ -510,6 +535,8 @@ function recomputeAndRender() {
     $('prTau').textContent = '???';
     $('prCf').textContent = '???';
     $('prH').textContent = '???';
+    $('g1CfVal').textContent = '???';
+    $('g1HVal').textContent = '???';
     $('colburnReadout').textContent = 'Disembunyikan (Mod Uji)';
     $('valSlopeDimless').textContent = '???';
     $('valSlopePhys').textContent = '???';
@@ -517,9 +544,11 @@ function recomputeAndRender() {
     $('prRe').innerHTML = fmtSciHtml(p.Re_x);
     $('prDelta').textContent = `${p.deltaMm.toFixed(1)}mm`;
     $('prDeltaT').textContent = `${p.deltaTMm.toFixed(1)}mm`;
-    $('prTau').textContent = p.tauW >= 1 ? `${p.tauW.toFixed(2)}Pa` : `${p.tauW.toFixed(3)}Pa`;
+    $('prTau').textContent = formatShear(p.tauW).text;
     $('prCf').textContent = p.cf.toFixed(4);
     $('prH').textContent = p.h_x >= 1000 ? `${p.h_x.toFixed(0)}` : `${p.h_x.toFixed(1)}`;
+    $('g1CfVal').textContent = p.cf.toFixed(5);
+    $('g1HVal').textContent = `${p.h_x >= 1000 ? p.h_x.toFixed(0) : p.h_x.toFixed(1)} W/m²·K`;
 
     if (currentRes.fluid.Pr < 0.6) {
       $('colburnReadout').innerHTML = `<span class="text-amber-700">Tak Sah (Pr≪1)</span> • C<sub>f</sub>/2=${p.cfHalf.toFixed(4)} vs j<sub>H</sub>=${p.j_H.toFixed(4)}`;
@@ -531,9 +560,13 @@ function recomputeAndRender() {
     $('valSlopePhys').innerHTML = `${fmtSciHtml(p.dudyWall)} s<sup>-1</sup>`;
   }
 
-  // Kad Metrik Gelap
-  $('kpiDrag').textContent = currentRes.dragPerWidth.toFixed(2);
-  $('kpiHeat').textContent = currentRes.Q_kW_perWidth.toFixed(2);
+  // Kad Metrik Gelap (Unit Auto-Skala)
+  const dragFmt = formatDrag(currentRes.dragPerWidth);
+  const heatFmt = formatHeatRate(currentRes.Q_perWidth);
+  $('kpiDrag').textContent = dragFmt.value;
+  $('kpiDragUnit').textContent = dragFmt.unit;
+  $('kpiHeat').textContent = heatFmt.value;
+  $('kpiHeatUnit').textContent = heatFmt.unit;
   $('kpiCfAvg').textContent = currentRes.Cf_avg.toFixed(4);
   $('kpiHAvg').textContent = currentRes.h_avg >= 1000 ? currentRes.h_avg.toFixed(0) : currentRes.h_avg.toFixed(1);
   $('kpiXc1').textContent = currentRes.params.tripped ? '0 (Trip)' : (currentRes.x_c1 > 10 ? '>10m' : `${currentRes.x_c1.toFixed(2)}m`);
@@ -732,18 +765,22 @@ function renderStepByStepTab() {
   wrap.innerHTML = `
     <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <h3 class="text-xs font-extrabold text-sky-800 uppercase tracking-wider">Langkah 0 &amp; 1: Andaian Prandtl &amp; Sifat Termofizikal</h3>
+        <h3 class="text-xs font-extrabold text-sky-800 uppercase tracking-wider">Langkah 0 &amp; 1: Andaian Prandtl &amp; Sifat pada Suhu Filem (T<sub>f</sub>)</h3>
         <span class="text-[10.5px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">${fluid.tableRef}</span>
       </div>
-      <p class="text-xs text-slate-600 mb-2">Andaian: aliran mantap 2D, tak boleh mampat, &nabla;p = 0, lapisan nipis (&delta; &ll; x), suhu plat seragam T<sub>s</sub> = ${params.Ts}°C, aliran bebas T<sub>&infin;</sub> = ${params.Tinf}°C, U<sub>&infin;</sub> = ${params.uInf} m/s.</p>
+      <p class="text-xs text-slate-600 mb-2">
+        Sifat dinilai secara dinamik pada <b>Suhu Filem</b>: T<sub>f</sub> = (T<sub>s</sub> + T<sub>&infin;</sub>)/2 = (${params.Ts} + ${params.Tinf})/2 = <b>${fluid.T_film.toFixed(1)} °C</b>${fluid.outOfRange ? ` <span class="text-red-700 font-bold">(dikapit pada ${fluid.clampedT} °C)</span>` : ''}.
+        Andaian: aliran mantap 2D, tak boleh mampat, &nabla;p = 0, lapisan nipis (&delta; &ll; x), U<sub>&infin;</sub> = ${params.uInf} m/s.
+      </p>
       <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs font-mono bg-white p-2.5 rounded-lg border border-slate-200 text-center">
-        <div><span class="text-slate-400 block text-[10px]">&rho; (kg/m³)</span><b>${fluid.rho}</b></div>
-        <div><span class="text-slate-400 block text-[10px]">&nu; (m²/s)</span><b>${fluid.nu.toExponential(2)}</b></div>
-        <div><span class="text-slate-400 block text-[10px]">&mu; (Pa·s)</span><b>${fluid.mu.toExponential(2)}</b></div>
-        <div><span class="text-slate-400 block text-[10px]">k (W/m·K)</span><b>${fluid.k}</b></div>
-        <div><span class="text-slate-400 block text-[10px]">C<sub>p</sub> (J/kg·K)</span><b>${fluid.cp}</b></div>
+        <div><span class="text-slate-400 block text-[10px]">&rho; (kg/m³)</span><b>${fluid.rho.toFixed(fluid.rho < 10 ? 3 : 1)}</b></div>
+        <div><span class="text-slate-400 block text-[10px]">&nu; (m²/s)</span><b>${fluid.nu.toExponential(3)}</b></div>
+        <div><span class="text-slate-400 block text-[10px]">&mu; (Pa·s)</span><b>${fluid.mu.toExponential(3)}</b></div>
+        <div><span class="text-slate-400 block text-[10px]">k (W/m·K)</span><b>${fluid.k.toFixed(fluid.k < 1 ? 4 : 2)}</b></div>
+        <div><span class="text-slate-400 block text-[10px]">C<sub>p</sub> (J/kg·K)</span><b>${Math.round(fluid.cp)}</b></div>
         <div><span class="text-slate-400 block text-[10px]">Pr</span><b>${fluid.Pr < 0.1 ? fluid.Pr.toFixed(4) : fluid.Pr.toFixed(2)}</b></div>
       </div>
+      ${fluid.outOfRange ? `<div class="mt-2 p-2.5 rounded-lg bg-red-50 border border-red-300 text-red-900 text-xs"><b>🚨 Nota Ketelusan Jadual:</b> T<sub>f</sub> = ${fluid.T_film.toFixed(1)}°C melangkaui julat jadual piawai (${fluid.validRange[0]}–${fluid.validRange[1]}°C); sifat dikapit pada sempadan <b>${fluid.clampedT}°C</b>.</div>` : ''}
     </div>
 
     <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
@@ -758,8 +795,8 @@ function renderStepByStepTab() {
       <h3 class="text-xs font-extrabold text-sky-800 uppercase tracking-wider mb-2">Langkah 3: Ketebalan &delta;(x), &delta;<sub>t</sub>(x), Geseran C<sub>f,x</sub> &amp; Kecerunan Dinding Fizikal</h3>
       <div class="bg-white p-3 rounded-lg border border-slate-200 math-box text-xs space-y-1.5">
         <div>Lapisan Halaju: &delta;(x) = <b>${probe.deltaMm.toFixed(2)} mm</b> &nbsp;|&nbsp; Lapisan Terma: &delta;<sub>t</sub>(x) = &delta; × ${probe.dtRatio.toFixed(2)} = <b>${probe.deltaTMm.toFixed(2)} mm</b></div>
-        <div>Pekali Geseran: C<sub>f,x</sub> = <b>${probe.cf.toFixed(5)}</b> &nbsp;|&nbsp; Tegasan Ricih Dinding: &tau;<sub>w</sub> = C<sub>f,x</sub>(½&rho;U<sub>&infin;</sub>²) = <b class="text-rose-700">${probe.tauW.toFixed(4)} Pa</b></div>
-        <div>Kecerunan Halaju Fizikal Sebenar: (&part;u/&part;y)|<sub>y=0</sub> = &tau;<sub>w</sub> / &mu; = <b class="text-rose-700">${fmtSciHtml(probe.dudyWall)} s<sup>&minus;1</sup></b> <span class="text-slate-500 font-sans text-[11px]">(Bentuk tak berdimensi: &part;u*/&part;&eta;|<sub>0</sub> = ${probe.slopeDimless.toFixed(2)})</span></div>
+        <div>Pekali Geseran: C<sub>f,x</sub> = <b>${probe.cf.toFixed(5)}</b> &nbsp;|&nbsp; Tegasan Ricih Dinding: &tau;<sub>w</sub> = C<sub>f,x</sub>(½&rho;U<sub>&infin;</sub>²) = <b class="text-violet-700">${formatShear(probe.tauW).text}</b> <span class="text-slate-500 font-sans text-[11px]">(${probe.tauW.toExponential(3)} Pa)</span></div>
+        <div>Kecerunan Halaju Fizikal Sebenar: (&part;u/&part;y)|<sub>y=0</sub> = &tau;<sub>w</sub> / &mu; = <b class="text-violet-700">${fmtSciHtml(probe.dudyWall)} s<sup>&minus;1</sup></b> <span class="text-slate-500 font-sans text-[11px]">(Bentuk tak berdimensi: &part;u*/&part;&eta;|<sub>0</sub> = ${probe.slopeDimless.toFixed(2)})</span></div>
       </div>
     </div>
 
@@ -771,7 +808,7 @@ function renderStepByStepTab() {
       </div>
       <div class="bg-white p-3 rounded-lg border border-indigo-100 math-box text-xs space-y-1.5">
         <div>Nu<sub>x</sub> = <b>${probe.Nu_x.toFixed(1)}</b> &nbsp;&rArr;&nbsp; h<sub>x</sub> = (Nu<sub>x</sub> · k) / x = (${probe.Nu_x.toFixed(1)})(${fluid.k}) / ${probe.x.toFixed(2)} = <b class="text-emerald-700">${probe.h_x.toFixed(2)} W/(m²·K)</b></div>
-        <div>Fluks Haba Tempatan: q&Prime;(x) = h<sub>x</sub>(T<sub>s</sub> &minus; T<sub>&infin;</sub>) = <b>${(probe.qFlux / 1000).toFixed(2)} kW/m²</b> (${probe.qFlux.toFixed(0)} W/m²)</div>
+        <div>Fluks Haba Tempatan: q&Prime;(x) = h<sub>x</sub>(T<sub>s</sub> &minus; T<sub>&infin;</sub>) = <b>${formatFlux(probe.qFlux).text}</b></div>
         <div>Semakan Analogi Colburn: C<sub>f,x</sub>/2 = <b>${probe.cfHalf.toFixed(5)}</b> &nbsp;vs.&nbsp; j<sub>H</sub> = St<sub>x</sub>Pr<sup>2/3</sup> = <b>${probe.j_H.toFixed(5)}</b> &nbsp;(Beza: <b>${probe.colburnDiffPct.toFixed(1)}%</b>${fluid.Pr < 0.6 ? ' — tidak sah bagi logam cecair!' : ' — sepadan!'})</div>
       </div>
     </div>
@@ -779,9 +816,9 @@ function renderStepByStepTab() {
     <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200">
       <h3 class="text-xs font-extrabold text-emerald-900 uppercase tracking-wider mb-2">Langkah 5: Prestasi Purata Keseluruhan Plat (L = ${params.L.toFixed(2)} m, Per Lebar W = 1 m)</h3>
       <div class="bg-white p-3 rounded-lg border border-emerald-100 math-box text-xs space-y-1.5">
-        <div>Daya Seretan Geseran: F<sub>D</sub>/W = &int;<sub>0</sub><sup>L</sup> &tau;<sub>w</sub>(x) dx = <b class="text-rose-700">${res.dragPerWidth.toFixed(3)} N/m</b> &nbsp;(C&#772;<sub>f</sub> = ${res.Cf_avg.toFixed(5)})</div>
+        <div>Daya Seretan Geseran: F<sub>D</sub>/W = &int;<sub>0</sub><sup>L</sup> &tau;<sub>w</sub>(x) dx = <b class="text-violet-700">${formatDrag(res.dragPerWidth).text}</b> <span class="text-slate-500 font-sans text-[11px]">(${res.dragPerWidth.toExponential(3)} N/m)</span> &nbsp;(C&#772;<sub>f</sub> = ${res.Cf_avg.toFixed(5)})</div>
         <div>Pekali Perolakan Purata: h&#772;<sub>L</sub> = (1/L)&int;<sub>0</sub><sup>L</sup> h<sub>x</sub>(x) dx = <b class="text-emerald-700">${res.h_avg.toFixed(2)} W/(m²·K)</b> &nbsp;(Nu&#772;<sub>L</sub> = ${res.Nu_avg.toFixed(1)})</div>
-        <div>Jumlah Kadar Haba: Q&#775;/W = h&#772;<sub>L</sub>·L·(T<sub>s</sub> &minus; T<sub>&infin;</sub>) = <b class="text-emerald-700">${res.Q_kW_perWidth.toFixed(2)} kW/m</b> (${res.Q_perWidth.toFixed(0)} W/m)</div>
+        <div>Jumlah Kadar Haba: Q&#775;/W = h&#772;<sub>L</sub>·L·(T<sub>s</sub> &minus; T<sub>&infin;</sub>) = <b class="text-emerald-700">${formatHeatRate(res.Q_perWidth).text}</b></div>
       </div>
     </div>
 
@@ -812,13 +849,13 @@ function renderComparisonTab() {
         <div class="overflow-x-auto rounded-lg border border-slate-200">
           <table class="w-full text-left text-xs border-collapse">
             <thead class="bg-slate-100 text-[10px] uppercase text-slate-600">
-              <tr><th class="p-2 border-b">Metrik Plat (L=${currentRes.params.L}m)</th><th class="p-2 border-b text-sky-800">Licin</th><th class="p-2 border-b text-rose-800">Tripped (x=0)</th><th class="p-2 border-b">Perubahan</th></tr>
+              <tr><th class="p-2 border-b">Metrik Plat (L=${currentRes.params.L}m)</th><th class="p-2 border-b text-sky-800">Licin</th><th class="p-2 border-b text-violet-800">Tripped (x=0)</th><th class="p-2 border-b">Perubahan</th></tr>
             </thead>
             <tbody class="divide-y divide-slate-200 bg-white font-mono">
               <tr><td class="p-2 font-sans font-semibold">&delta;(L) Hujung Plat</td><td class="p-2">${smoothRes.endStation.deltaMm.toFixed(1)} mm</td><td class="p-2">${trippedRes.endStation.deltaMm.toFixed(1)} mm</td><td class="p-2 text-slate-600">${(trippedRes.endStation.deltaMm - smoothRes.endStation.deltaMm).toFixed(1)} mm</td></tr>
-              <tr><td class="p-2 font-sans font-semibold">Daya Seretan F<sub>D</sub>/W</td><td class="p-2">${smoothRes.dragPerWidth.toFixed(3)} N/m</td><td class="p-2">${trippedRes.dragPerWidth.toFixed(3)} N/m</td><td class="p-2 font-bold text-rose-700">${dragIncreasePct >= 0 ? '+' : ''}${dragIncreasePct.toFixed(1)}%</td></tr>
+              <tr><td class="p-2 font-sans font-semibold">Daya Seretan F<sub>D</sub>/W</td><td class="p-2">${formatDrag(smoothRes.dragPerWidth).text}</td><td class="p-2">${formatDrag(trippedRes.dragPerWidth).text}</td><td class="p-2 font-bold text-violet-700">${dragIncreasePct >= 0 ? '+' : ''}${dragIncreasePct.toFixed(1)}%</td></tr>
               <tr><td class="p-2 font-sans font-semibold">Pekali Purata h&#772;<sub>L</sub></td><td class="p-2">${smoothRes.h_avg.toFixed(1)}</td><td class="p-2">${trippedRes.h_avg.toFixed(1)}</td><td class="p-2 font-bold text-emerald-700">${heatIncreasePct >= 0 ? '+' : ''}${heatIncreasePct.toFixed(1)}%</td></tr>
-              <tr><td class="p-2 font-sans font-semibold">Kadar Haba Q&#775;/W</td><td class="p-2">${smoothRes.Q_kW_perWidth.toFixed(2)} kW/m</td><td class="p-2">${trippedRes.Q_kW_perWidth.toFixed(2)} kW/m</td><td class="p-2 font-bold text-emerald-700">${heatIncreasePct >= 0 ? '+' : ''}${heatIncreasePct.toFixed(1)}%</td></tr>
+              <tr><td class="p-2 font-sans font-semibold">Kadar Haba Q&#775;/W</td><td class="p-2">${formatHeatRate(smoothRes.Q_perWidth).text}</td><td class="p-2">${formatHeatRate(trippedRes.Q_perWidth).text}</td><td class="p-2 font-bold text-emerald-700">${heatIncreasePct >= 0 ? '+' : ''}${heatIncreasePct.toFixed(1)}%</td></tr>
             </tbody>
           </table>
         </div>
@@ -846,8 +883,8 @@ function renderComparisonTab() {
                     <td class="p-2">${w.mult}× (${w.uInf.toFixed(2)})</td>
                     <td class="p-2">${currentRes.params.tripped ? '0 (Trip)' : (w.x_c1 > 10 ? '>10m' : `${w.x_c1.toFixed(2)}m`)}</td>
                     <td class="p-2">${w.deltaEndMm.toFixed(1)}mm</td>
-                    <td class="p-2 text-rose-700">${w.dragPerWidth.toFixed(2)}</td>
-                    <td class="p-2 text-emerald-700">${w.Q_kW_perWidth.toFixed(2)}</td>
+                    <td class="p-2 text-violet-700">${formatDrag(w.dragPerWidth).text}</td>
+                    <td class="p-2 text-emerald-700">${formatHeatRate(w.Q_kW_perWidth * 1000).text}</td>
                   </tr>`
                 )
                 .join('')}

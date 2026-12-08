@@ -152,6 +152,7 @@ export class FlatPlateSimulation {
     this.paused = false;
     this.showTrails = true;
     this.showThermalLayer = true;
+    this.showSublayer = true;
     this.quizMode = false;
 
     this.isDragging = false;
@@ -243,10 +244,11 @@ export class FlatPlateSimulation {
     if (this.paused) this.draw();
   }
 
-  setOptions({ paused, showTrails, showThermalLayer, quizMode } = {}) {
+  setOptions({ paused, showTrails, showThermalLayer, showSublayer, quizMode } = {}) {
     if (typeof paused === 'boolean') this.paused = paused;
     if (typeof showTrails === 'boolean') this.showTrails = showTrails;
     if (typeof showThermalLayer === 'boolean') this.showThermalLayer = showThermalLayer;
+    if (typeof showSublayer === 'boolean') this.showSublayer = showSublayer;
     if (typeof quizMode === 'boolean') this.quizMode = quizMode;
     this.draw();
   }
@@ -284,7 +286,7 @@ export class FlatPlateSimulation {
 
       if (px >= x0 && px <= x1) {
         const xM = ((px - x0) / (x1 - x0)) * L;
-        const st = calcLocalStation(xM, this.res.params);
+        const st = calcLocalStation(xM, this.res.params, this.res.fluid);
         const dPx = this.mmToPxY(st.deltaMm);
         const py = (y0 - maxH) + p.yNorm * maxH;
         const distWall = Math.max(0, y0 - py);
@@ -351,11 +353,11 @@ export class FlatPlateSimulation {
         ctx.fillRect(pxC1, 44, pxC2 - pxC1, y0 - 44);
       }
       if (x1 > pxC2) {
-        ctx.fillStyle = 'rgba(255, 241, 242, 0.70)';
+        ctx.fillStyle = 'rgba(245, 243, 255, 0.78)';
         ctx.fillRect(pxC2, 44, x1 - pxC2, y0 - 44);
       }
     } else {
-      ctx.fillStyle = 'rgba(255, 241, 242, 0.72)';
+      ctx.fillStyle = 'rgba(245, 243, 255, 0.78)';
       ctx.fillRect(x0, 44, x1 - x0, y0 - 44);
     }
 
@@ -435,7 +437,7 @@ export class FlatPlateSimulation {
     const segColors = {
       laminar: { fill: 'rgba(14, 165, 233, 0.14)', stroke: '#0284c7' },
       transition: { fill: 'rgba(245, 158, 11, 0.16)', stroke: '#d97706' },
-      turbulent: { fill: 'rgba(244, 63, 94, 0.15)', stroke: '#e11d48' },
+      turbulent: { fill: 'rgba(124, 58, 237, 0.15)', stroke: '#7c3aed' },
     };
 
     ['laminar', 'transition', 'turbulent'].forEach((k) => {
@@ -468,7 +470,7 @@ export class FlatPlateSimulation {
       for (let px = pxC1 + 3; px <= pxC2 - 3; px += 4) {
         const f = (px - pxC1) / (pxC2 - pxC1);
         const xM = ((px - x0) / (x1 - x0)) * L;
-        const dPx = this.mmToPxY(calcLocalStation(xM, res.params).deltaMm);
+        const dPx = this.mmToPxY(calcLocalStation(xM, res.params, res.fluid).deltaMm);
         const amp = Math.min(dPx * 0.22, 2 + 5 * f);
         const wy = y0 - dPx * 0.48 + Math.sin(f * Math.PI * 5 - this.time * 4) * amp;
         if (px === pxC1 + 3) ctx.moveTo(px, wy);
@@ -478,20 +480,20 @@ export class FlatPlateSimulation {
       ctx.restore();
     }
 
-    // Sublapisan Likat (Viscous Sublayer) dalam Zon Bergelora
+    // Sublapisan Likat (Viscous Sublayer — dibesarkan secara visual, boleh ditogol) dalam Zon Bergelora
     const turbStartPx = res.params.tripped ? x0 : pxC2;
-    if (x1 - turbStartPx > 12) {
+    if (this.showSublayer && x1 - turbStartPx > 12) {
       ctx.beginPath();
       ctx.moveTo(turbStartPx, y0);
       for (let px = turbStartPx; px <= x1; px += 12) {
         const xM = Math.max(0.01, ((px - x0) / (x1 - x0)) * L);
-        const dPx = this.mmToPxY(calcLocalStation(xM, res.params).deltaMm);
+        const dPx = this.mmToPxY(calcLocalStation(xM, res.params, res.fluid).deltaMm);
         const subH = Math.max(4.5, dPx * 0.08);
         ctx.lineTo(px, y0 - subH);
       }
       ctx.lineTo(x1, y0);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(136, 19, 55, 0.34)';
+      ctx.fillStyle = 'rgba(76, 29, 149, 0.34)';
       ctx.fill();
     }
 
@@ -508,7 +510,7 @@ export class FlatPlateSimulation {
 
       if (px >= x0 && px <= x1) {
         const xM = ((px - x0) / (x1 - x0)) * L;
-        const st = calcLocalStation(xM, res.params);
+        const st = calcLocalStation(xM, res.params, res.fluid);
         const dPx = this.mmToPxY(st.deltaMm);
         const dTPx = this.mmToPxY(st.deltaTMm);
         const distWall = Math.max(0, y0 - py);
@@ -521,7 +523,7 @@ export class FlatPlateSimulation {
           const eta = distWall / dPx;
           if (st.regime === 'laminar') col = '#0ea5e9';
           else if (st.regime === 'transition') col = '#d97706';
-          else col = eta < 0.09 ? '#881337' : '#e11d48';
+          else col = (this.showSublayer && eta < 0.09) ? '#4c1d95' : '#7c3aed';
         }
       }
 
@@ -575,11 +577,11 @@ export class FlatPlateSimulation {
       }
     } else {
       // Simbol wayar pengganggu (trip wire) pada x = 0
-      ctx.fillStyle = '#dc2626';
+      ctx.fillStyle = '#7c3aed';
       ctx.beginPath();
       ctx.arc(x0 + 3, y0 - 4, 4.5, 0, Math.PI * 2);
       ctx.fill();
-      drawPill(ctx, x0 + 52, 52, '⚡ Trip Wire (x=0)', '#fee2e2', '#dc2626', '#991b1b', 9);
+      drawPill(ctx, x0 + 52, 52, '⚡ Trip Wire (x=0)', '#f5f3ff', '#7c3aed', '#5b21b6', 9);
     }
 
     // 7. Garis Prob Interaktif + Profil Halaju Mini pada Prob
@@ -597,31 +599,19 @@ export class FlatPlateSimulation {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Profil halaju mini di sebelah kanan prob
-    if (pDPx > 16) {
-      const vecW = Math.min(44, Math.max(20, x1 - pX - 4));
-      ctx.strokeStyle = '#0f172a';
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.10)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(pX, y0);
-      for (let i = 1; i <= 20; i++) {
-        const eta = i / 20;
-        const uR = uStarBlended(eta, res.probe.alpha);
-        ctx.lineTo(pX + uR * vecW, y0 - eta * pDPx);
+    // Penanda titik δ_t pada prob (jika lapisan terma aktif & berbeza daripada δ)
+    if (this.showThermalLayer && Math.abs(res.probe.dtRatio - 1.0) > 0.08) {
+      const pDTPx = this.mmToPxY(res.probe.deltaTMm);
+      const pYDotT = y0 - pDTPx;
+      if (pYDotT >= 40 && pYDotT <= y0) {
+        ctx.fillStyle = '#fff7ed';
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pX, pYDotT, 4.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
-      ctx.lineTo(pX, y0 - pDPx);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(pX, y0);
-      for (let i = 1; i <= 20; i++) {
-        const eta = i / 20;
-        const uR = uStarBlended(eta, res.probe.alpha);
-        ctx.lineTo(pX + uR * vecW, y0 - eta * pDPx);
-      }
-      ctx.stroke();
     }
 
     // Titik δ pada prob
@@ -698,8 +688,8 @@ export const LECTURE_SCENES = {
   4: {
     tag: 'BABAK 4 / 4',
     title: '3 Rejim Aliran (Laminar → Peralihan → Bergelora + Sublapisan Likat)',
-    dotColor: '#e11d48',
-    desc: 'Melepasi Re_x = 5×10⁵, aliran memasuki Zon Peralihan (kuning) dengan gelombang ketidakstabilan Tollmien–Schlichting. Melepasi Re_x = 1×10⁶, aliran menjadi Bergelora (merah) dengan pencampuran pusaran kuat—tetapi tepat di dinding masih wujud Sublapisan Likat nipis yang menajamkan kecerunan dinding dan melonjakkan kedua-dua C_f dan h_x!',
+    dotColor: '#7c3aed',
+    desc: 'Melepasi Re_x = 5×10⁵, aliran memasuki Zon Peralihan (kuning) dengan gelombang ketidakstabilan Tollmien–Schlichting. Melepasi Re_x = 1×10⁶, aliran menjadi Bergelora (ungu) dengan pencampuran pusaran kuat—tetapi tepat di dinding masih wujud Sublapisan Likat nipis yang menajamkan kecerunan dinding dan melonjakkan kedua-dua C_f dan h_x!',
     formula: 'Laminar (<5×10⁵) → Peralihan (5×10⁵–10⁶) → Bergelora (>10⁶)',
     prompt: 'Mengapakah profil bergelora lebih "tumpul" di bahagian tengah tetapi menghasilkan geseran (C_f) dan pemindahan haba (h_x) jauh lebih tinggi?',
   },
@@ -947,7 +937,7 @@ export class LectureDemoSimulation {
       ctx.fillRect(x0, 44, xC1 - x0, y0 - 44);
       ctx.fillStyle = 'rgba(255, 251, 235, 0.85)';
       ctx.fillRect(xC1, 44, xC2 - xC1, y0 - 44);
-      ctx.fillStyle = 'rgba(255, 241, 242, 0.72)';
+      ctx.fillStyle = 'rgba(245, 243, 255, 0.78)';
       ctx.fillRect(xC2, 44, x1 - xC2, y0 - 44);
 
       const drawSeg = (a, b, fill, stroke) => {
@@ -971,7 +961,7 @@ export class LectureDemoSimulation {
       };
       drawSeg(x0, xC1, 'rgba(14,165,233,0.16)', '#0284c7');
       drawSeg(xC1, xC2, 'rgba(245,158,11,0.18)', '#d97706');
-      drawSeg(xC2, x1, 'rgba(244,63,94,0.17)', '#e11d48');
+      drawSeg(xC2, x1, 'rgba(124,58,237,0.16)', '#7c3aed');
 
       // Sublapisan likat
       ctx.beginPath();
@@ -979,7 +969,7 @@ export class LectureDemoSimulation {
       for (let x = xC2; x <= x1; x += 12) ctx.lineTo(x, y0 - Math.max(5, this._deltaPx(x) * 0.085));
       ctx.lineTo(x1, y0);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(136,19,55,0.34)';
+      ctx.fillStyle = 'rgba(76,29,149,0.34)';
       ctx.fill();
 
       // Garis sempadan & label 3 zon
@@ -1003,7 +993,7 @@ export class LectureDemoSimulation {
       ctx.fillText('LAMINAR', (x0 + xC1) / 2, 76);
       ctx.fillStyle = '#b45309';
       ctx.fillText('PERALIHAN', (xC1 + xC2) / 2, 76);
-      ctx.fillStyle = '#be123c';
+      ctx.fillStyle = '#6d28d9';
       ctx.fillText('BERGELORA + SUBLAPISAN LIKAT', (xC2 + x1) / 2, 76);
     }
 
@@ -1032,7 +1022,7 @@ export class LectureDemoSimulation {
           else if (sc === 3) col = '#0ea5e9';
           else {
             const a = this._alphaAt(px);
-            col = a === 0 ? '#0ea5e9' : (a < 1 ? '#d97706' : (dist / dPx < 0.09 ? '#881337' : '#e11d48'));
+            col = a === 0 ? '#0ea5e9' : (a < 1 ? '#d97706' : (dist / dPx < 0.09 ? '#4c1d95' : '#7c3aed'));
           }
         }
       }

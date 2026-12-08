@@ -88,37 +88,7 @@ const analogyOverlayPlugin = {
       }
     }
 
-    // 3. Label nilai pada prob (disembunyikan dalam Quiz Mode)
-    if (meta.probeCallouts && !meta.quizMode) {
-      const placed = meta.probeCallouts.map((c) => {
-        const yS = scales[c.yAxisID || 'y'];
-        const py = yS ? Math.max(top + 12, Math.min(bottom - 12, yS.getPixelForValue(c.value))) : top + 16;
-        return { ...c, py };
-      });
-      if (placed.length === 2 && Math.abs(placed[0].py - placed[1].py) < 18) {
-        const mid = (placed[0].py + placed[1].py) / 2;
-        placed[0].py = Math.max(top + 12, mid - 10);
-        placed[1].py = Math.min(bottom - 12, mid + 10);
-      }
-      placed.forEach((c) => {
-        ctx.font = '700 9px JetBrains Mono, monospace';
-        const tw = ctx.measureText(c.text).width;
-        const bx = Math.max(left + 4, right - tw - 22);
-        const by = c.py - 8;
-        ctx.fillStyle = 'rgba(255,255,255,0.94)';
-        ctx.strokeStyle = c.color;
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.roundRect(bx, by, tw + 8, 16, 4);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = c.color;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(c.text, bx + 4, c.py);
-      });
-    }
+    // Ruang plot dikekalkan 100% bersih — bacaan angka pada prob dipaparkan di bar tajuk Graf 1
 
     ctx.restore();
   },
@@ -177,7 +147,7 @@ export class BoundaryLayerCharts {
     const hPoints = res.stations.map((s) => ({ x: s.x, y: s.h_x }));
 
     const probeCallouts = [
-      { value: res.probe.cf * 1000, text: `Cf×10³: ${(res.probe.cf * 1000).toFixed(2)}`, color: '#e11d48', yAxisID: 'y' },
+      { value: res.probe.cf * 1000, text: `Cf×10³: ${(res.probe.cf * 1000).toFixed(2)}`, color: '#7c3aed', yAxisID: 'y' },
       { value: res.probe.h_x, text: `h_x: ${res.probe.h_x >= 1000 ? res.probe.h_x.toFixed(0) : res.probe.h_x.toFixed(1)}`, color: '#059669', yAxisID: 'y1' },
     ];
 
@@ -199,8 +169,8 @@ export class BoundaryLayerCharts {
             {
               label: 'Geseran C_f,x (×10⁻³)',
               data: cfPoints,
-              borderColor: '#e11d48',
-              backgroundColor: 'rgba(225, 29, 72, 0.08)',
+              borderColor: '#7c3aed',
+              backgroundColor: 'rgba(124, 58, 237, 0.08)',
               borderWidth: 2.3,
               pointRadius: 0,
               yAxisID: 'y',
@@ -254,8 +224,8 @@ export class BoundaryLayerCharts {
               type: 'linear',
               position: 'left',
               beginAtZero: true,
-              title: { display: true, text: 'C_f,x (×10⁻³)', color: '#e11d48', font: { size: 9.5, weight: '600' } },
-              ticks: { color: '#e11d48', font: { size: 9 } },
+              title: { display: true, text: 'C_f,x (×10⁻³)', color: '#7c3aed', font: { size: 9.5, weight: '600' } },
+              ticks: { color: '#7c3aed', font: { size: 9 } },
               grid: { color: '#f1f5f9' },
             },
             y1: {
@@ -406,7 +376,7 @@ export class BoundaryLayerCharts {
     }
 
     // 3. Profil Halaju Aktif u/U_inf
-    const velCol = p.regime === 'laminar' ? '#0284c7' : (p.regime === 'transition' ? '#d97706' : '#e11d48');
+    const velCol = p.regime === 'laminar' ? '#0284c7' : (p.regime === 'transition' ? '#d97706' : '#7c3aed');
     ctx.strokeStyle = velCol;
     ctx.lineWidth = 2.8;
     ctx.beginPath();
@@ -500,6 +470,26 @@ export class BoundaryLayerCharts {
     }
     ctx.fillStyle = '#94a3b8';
     ctx.fillText(showTurbGhost ? '╍ Ruj. Bergelora' : '╍ Ruj. Laminar', pad.l + 152, 10);
+
+    // Penanda amaran jelas jika skala paksi y/δ dizum keluar (cth. Logam Cecair δ_t ≫ δ)
+    if (yMaxNorm > 1.25) {
+      const zTxt = `Skala y/δ dizum keluar (0–${yMaxNorm.toFixed(1)}) utk δₜ`;
+      ctx.font = '700 8.5px Inter, system-ui, sans-serif';
+      const tw = ctx.measureText(zTxt).width;
+      const bx = pad.l + plotW - tw - 12;
+      const by = pad.t + 5;
+      ctx.fillStyle = '#fff7ed';
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw + 8, 15, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#9a3412';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(zTxt, bx + 4, by + 7.5);
+    }
   }
 
   resize() {

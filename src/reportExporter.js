@@ -1,7 +1,7 @@
 // src/reportExporter.js
 // Penjana Laporan 1-Klik HTML Kendiri (100% Luar Talian, Sedia Cetak PDF A4)
 
-import { uStarBlended, thetaStarAt } from './physics.js';
+import { uStarBlended, thetaStarAt, formatDrag, formatShear, formatHeatRate, formatFlux } from './physics.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -54,8 +54,8 @@ function buildFlatPlateSchematicSVG(res) {
     ${!tripped ? `
       <rect x="${x0}" y="34" width="${Math.max(0, pxC1 - x0)}" height="${y0 - 34}" fill="#eff6ff" opacity="0.7"/>
       <rect x="${pxC1}" y="34" width="${Math.max(0, pxC2 - pxC1)}" height="${y0 - 34}" fill="#fffbeb" opacity="0.85"/>
-      <rect x="${pxC2}" y="34" width="${Math.max(0, x1 - pxC2)}" height="${y0 - 34}" fill="#fff1f2" opacity="0.7"/>
-    ` : `<rect x="${x0}" y="34" width="${x1 - x0}" height="${y0 - 34}" fill="#fff1f2" opacity="0.75"/>`}
+      <rect x="${pxC2}" y="34" width="${Math.max(0, x1 - pxC2)}" height="${y0 - 34}" fill="#f5f3ff" opacity="0.7"/>
+    ` : `<rect x="${x0}" y="34" width="${x1 - x0}" height="${y0 - 34}" fill="#f5f3ff" opacity="0.75"/>`}
 
     <!-- Kawasan Terma & Lengkung δ, δ_t -->
     <path d="${dTherm} L ${x1} ${y0} Z" fill="url(#thArea)"/>
@@ -109,7 +109,7 @@ function buildDualCurveSVG(res) {
   for (let i = 0; i <= 4; i++) {
     const gy = pad.t + (plotH * i) / 4;
     grid += `<line x1="${pad.l}" y1="${gy}" x2="${W - pad.r}" y2="${gy}" stroke="#e2e8f0" stroke-width="1"/>`;
-    grid += `<text x="${pad.l - 5}" y="${gy + 3}" text-anchor="end" font-size="8.5" fill="#e11d48">${(cfMax * (1 - i / 4)).toFixed(2)}</text>`;
+    grid += `<text x="${pad.l - 5}" y="${gy + 3}" text-anchor="end" font-size="8.5" fill="#7c3aed">${(cfMax * (1 - i / 4)).toFixed(2)}</text>`;
     grid += `<text x="${W - pad.r + 5}" y="${gy + 3}" text-anchor="start" font-size="8.5" fill="#059669">${(hMax * (1 - i / 4)).toFixed(0)}</text>`;
   }
 
@@ -125,9 +125,9 @@ function buildDualCurveSVG(res) {
       <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#94a3b8"/>
       <line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#94a3b8"/>
       <line x1="${pxProbe.toFixed(1)}" y1="${pad.t}" x2="${pxProbe.toFixed(1)}" y2="${H - pad.b}" stroke="#0f172a" stroke-dasharray="4,3"/>
-      <path d="${dCf}" fill="none" stroke="#e11d48" stroke-width="2.1"/>
+      <path d="${dCf}" fill="none" stroke="#7c3aed" stroke-width="2.1"/>
       <path d="${dH}" fill="none" stroke="#059669" stroke-width="2.1" stroke-dasharray="5,3"/>
-      <text x="${pad.l}" y="14" font-size="9" font-weight="700" fill="#e11d48">━ C_f,x (×10⁻³)</text>
+      <text x="${pad.l}" y="14" font-size="9" font-weight="700" fill="#7c3aed">━ C_f,x (×10⁻³)</text>
       <text x="${pad.l + 110}" y="14" font-size="9" font-weight="700" fill="#059669">╍ h_x (W/m²·K)</text>
       <text x="${pad.l + plotW / 2}" y="${H - 6}" text-anchor="middle" font-size="9" font-weight="600" fill="#475569">Kedudukan x (m) [0 → ${L.toFixed(2)} m]</text>
     </svg>
@@ -188,7 +188,7 @@ export function generateOfflineReportHTML(res, comp) {
         <td>${esc(s.regimeLabel)}</td>
         <td>${s.deltaMm.toFixed(1)}</td>
         <td>${s.deltaTMm.toFixed(1)}</td>
-        <td>${s.tauW.toFixed(3)}</td>
+        <td>${formatShear(s.tauW).text}</td>
         <td>${s.cf.toFixed(5)}</td>
         <td>
           <div style="display:flex;align-items:center;gap:6px;">
@@ -217,9 +217,9 @@ export function generateOfflineReportHTML(res, comp) {
       <td>${fmtSci(w.Re_L)}</td>
       <td>${w.x_c1 > 10 ? '>10 m' : `${w.x_c1.toFixed(2)} m`}</td>
       <td>${w.deltaEndMm.toFixed(1)} mm</td>
-      <td>${w.dragPerWidth.toFixed(3)} N/m</td>
+      <td>${formatDrag(w.dragPerWidth).text}</td>
       <td>${w.h_avg.toFixed(1)} W/m²·K</td>
-      <td>${w.Q_kW_perWidth.toFixed(2)} kW/m</td>
+      <td>${formatHeatRate(w.Q_kW_perWidth * 1000).text}</td>
     </tr>`).join('');
 
   return `<!DOCTYPE html>
@@ -273,7 +273,7 @@ export function generateOfflineReportHTML(res, comp) {
     <div>
       <span class="badge">Laporan Analisis Lapisan Sempadan • Luar Talian (Offline A4)</span>
       <h1>Aliran Luaran Merentasi Plat Rata &amp; Analogi Pemindahan Haba</h1>
-      <div class="muted">Bendalir: <b>${esc(fluid.name)}</b> (Pr = ${fluid.Pr < 0.1 ? fluid.Pr.toFixed(4) : fluid.Pr.toFixed(2)}) &nbsp;|&nbsp; U<sub>&infin;</sub> = ${params.uInf.toFixed(1)} m/s &nbsp;|&nbsp; L = ${params.L.toFixed(2)} m &nbsp;|&nbsp; Dijana: ${esc(nowStr)}</div>
+      <div class="muted">Bendalir: <b>${esc(fluid.name)}</b> @ T<sub>f</sub> = ${fluid.T_film.toFixed(1)}°C (Pr = ${fluid.Pr < 0.1 ? fluid.Pr.toFixed(4) : fluid.Pr.toFixed(2)}) &nbsp;|&nbsp; U<sub>&infin;</sub> = ${params.uInf.toFixed(1)} m/s &nbsp;|&nbsp; L = ${params.L.toFixed(2)} m &nbsp;|&nbsp; Dijana: ${esc(nowStr)}</div>
     </div>
     <button class="btn-print no-print" onclick="window.print()">🖨️ Cetak / Simpan PDF (A4)</button>
   </div>
@@ -282,10 +282,10 @@ export function generateOfflineReportHTML(res, comp) {
   <div class="kpi-grid">
     <div class="kpi"><div class="lbl">Re<sub>x</sub> @ Prob</div><div class="val">${fmtSci(probe.Re_x)}</div><div class="sub">${esc(probe.regimeLabel)}</div></div>
     <div class="kpi"><div class="lbl">&delta; / &delta;<sub>t</sub> @ Prob</div><div class="val" style="color:#fb923c;">${probe.deltaMm.toFixed(1)} / ${probe.deltaTMm.toFixed(1)}</div><div class="sub">mm (&delta;<sub>t</sub>/&delta;=${probe.dtRatio.toFixed(2)})</div></div>
-    <div class="kpi"><div class="lbl">Tegasan &tau;<sub>w</sub>(x)</div><div class="val" style="color:#f43f5e;">${probe.tauW.toFixed(3)} Pa</div><div class="sub">C<sub>f,x</sub> = ${probe.cf.toFixed(5)}</div></div>
+    <div class="kpi"><div class="lbl">Tegasan &tau;<sub>w</sub>(x)</div><div class="val" style="color:#a78bfa;">${formatShear(probe.tauW).text}</div><div class="sub">C<sub>f,x</sub> = ${probe.cf.toFixed(5)}</div></div>
     <div class="kpi"><div class="lbl">Pekali h<sub>x</sub></div><div class="val" style="color:#34d399;">${probe.h_x.toFixed(1)}</div><div class="sub">W/(m²·K)</div></div>
-    <div class="kpi"><div class="lbl">Seretan F<sub>D</sub>/W</div><div class="val" style="color:#a78bfa;">${res.dragPerWidth.toFixed(2)} N/m</div><div class="sub">C&#772;<sub>f</sub> = ${res.Cf_avg.toFixed(5)}</div></div>
-    <div class="kpi"><div class="lbl">Haba Q&#775;/W</div><div class="val" style="color:#facc15;">${res.Q_kW_perWidth.toFixed(2)} kW/m</div><div class="sub">h&#772;<sub>L</sub> = ${res.h_avg.toFixed(1)} W/m²K</div></div>
+    <div class="kpi"><div class="lbl">Seretan F<sub>D</sub>/W</div><div class="val" style="color:#a78bfa;">${formatDrag(res.dragPerWidth).text}</div><div class="sub">C&#772;<sub>f</sub> = ${res.Cf_avg.toFixed(5)}</div></div>
+    <div class="kpi"><div class="lbl">Haba Q&#775;/W</div><div class="val" style="color:#facc15;">${formatHeatRate(res.Q_perWidth).text}</div><div class="sub">h&#772;<sub>L</sub> = ${res.h_avg.toFixed(1)} W/m²K</div></div>
   </div>
 
   <h2>1. Diagnosis Sebab–Akibat &amp; Skematik Plat Rata</h2>
@@ -315,15 +315,16 @@ export function generateOfflineReportHTML(res, comp) {
   <h2>4. Jadual Profil Stesen Sepanjang Plat Rata</h2>
   <table>
     <thead>
-      <tr><th>x (m)</th><th>Re<sub>x</sub></th><th>Rejim</th><th>&delta; (mm)</th><th>&delta;<sub>t</sub> (mm)</th><th>&tau;<sub>w</sub> (Pa)</th><th>C<sub>f,x</sub></th><th>h<sub>x</sub> (W/m²·K)</th></tr>
+      <tr><th>x (m)</th><th>Re<sub>x</sub></th><th>Rejim</th><th>&delta; (mm)</th><th>&delta;<sub>t</sub> (mm)</th><th>&tau;<sub>w</sub></th><th>C<sub>f,x</sub></th><th>h<sub>x</sub> (W/m²·K)</th></tr>
     </thead>
     <tbody>${stationRows}</tbody>
   </table>
 
   <h2>5. Pengiraan Langkah demi Langkah &amp; 4 Sanity Check Gauges</h2>
   <div class="box">
-    <b>Langkah 1 — Sifat Bendalir (${esc(fluid.tableRef)}):</b>
-    <div class="eq">&rho; = ${fluid.rho} kg/m³, &nu; = ${fluid.nu.toExponential(3)} m²/s, &mu; = ${fluid.mu.toExponential(3)} Pa·s, k = ${fluid.k} W/(m·K), C<sub>p</sub> = ${fluid.cp} J/(kg·K), Pr = ${fluid.Pr}</div>
+    <b>Langkah 1 — Sifat Bendalir pada Suhu Filem T<sub>f</sub> = (T<sub>s</sub>+T<sub>&infin;</sub>)/2 = ${fluid.T_film.toFixed(1)}°C (${esc(fluid.tableRef)}):</b>
+    ${fluid.outOfRange ? `<div style="background:#fef2f2;border:1px solid #fca5a5;color:#7f1d1d;padding:5px 9px;border-radius:6px;margin:5px 0;font-size:11px;"><b>Amaran Pengapitan Jadual:</b> T<sub>f</sub> melangkaui julat ${fluid.validRange[0]}–${fluid.validRange[1]}°C; sifat dikapit pada <b>${fluid.clampedT}°C</b>.</div>` : ''}
+    <div class="eq">&rho; = ${fluid.rho.toFixed(fluid.rho < 10 ? 3 : 1)} kg/m³, &nu; = ${fluid.nu.toExponential(3)} m²/s, &mu; = ${fluid.mu.toExponential(3)} Pa·s, k = ${fluid.k.toFixed(fluid.k < 1 ? 4 : 2)} W/(m·K), C<sub>p</sub> = ${Math.round(fluid.cp)} J/(kg·K), Pr = ${fluid.Pr < 0.1 ? fluid.Pr.toFixed(4) : fluid.Pr.toFixed(2)}</div>
 
     <b>Langkah 2 — Nombor Reynolds Tempatan &amp; Titik Peralihan pada x = ${probe.x.toFixed(2)} m:</b>
     <div class="eq">Re<sub>x</sub> = U<sub>&infin;</sub>·x / &nu; = (${params.uInf})(${probe.x.toFixed(2)}) / (${fluid.nu.toExponential(3)}) = <b>${fmtSci(probe.Re_x)}</b> &rArr; <b>${esc(probe.regimeLabel)}</b><br>
@@ -331,15 +332,15 @@ export function generateOfflineReportHTML(res, comp) {
 
     <b>Langkah 3 — Ketebalan &delta;, &delta;<sub>t</sub>, Geseran C<sub>f,x</sub> &amp; Tegasan Ricih &tau;<sub>w</sub>:</b>
     <div class="eq">&delta;(x) = <b>${probe.deltaMm.toFixed(2)} mm</b> &nbsp;|&nbsp; &delta;<sub>t</sub>(x) = <b>${probe.deltaTMm.toFixed(2)} mm</b> (&delta;<sub>t</sub>/&delta; = ${probe.dtRatio.toFixed(2)})<br>
-    C<sub>f,x</sub> = <b>${probe.cf.toFixed(5)}</b> &nbsp;|&nbsp; &tau;<sub>w</sub> = C<sub>f,x</sub>(½&rho;U<sub>&infin;</sub>²) = <b>${probe.tauW.toFixed(4)} Pa</b> &nbsp;|&nbsp; (&part;u/&part;y)|<sub>0</sub> = &tau;<sub>w</sub>/&mu; = <b>${fmtSci(probe.dudyWall)} s<sup>&minus;1</sup></b></div>
+    C<sub>f,x</sub> = <b>${probe.cf.toFixed(5)}</b> &nbsp;|&nbsp; &tau;<sub>w</sub> = C<sub>f,x</sub>(½&rho;U<sub>&infin;</sub>²) = <b>${formatShear(probe.tauW).text}</b> (${probe.tauW.toExponential(3)} Pa) &nbsp;|&nbsp; (&part;u/&part;y)|<sub>0</sub> = &tau;<sub>w</sub>/&mu; = <b>${fmtSci(probe.dudyWall)} s<sup>&minus;1</sup></b></div>
 
     <b>Langkah 4 — Pemindahan Haba Tempatan (${esc(probe.corrFull)}) &amp; Semakan Colburn:</b>
     <div class="eq">Rujukan: ${esc(probe.textbookRef)}<br>
-    Nu<sub>x</sub> = <b>${probe.Nu_x.toFixed(1)}</b> &nbsp;&rArr;&nbsp; h<sub>x</sub> = Nu<sub>x</sub>·k / x = <b>${probe.h_x.toFixed(2)} W/(m²·K)</b> &nbsp;|&nbsp; q&Prime;(x) = h<sub>x</sub>(T<sub>s</sub> &minus; T<sub>&infin;</sub>) = <b>${(probe.qFlux / 1000).toFixed(2)} kW/m²</b><br>
+    Nu<sub>x</sub> = <b>${probe.Nu_x.toFixed(1)}</b> &nbsp;&rArr;&nbsp; h<sub>x</sub> = Nu<sub>x</sub>·k / x = <b>${probe.h_x.toFixed(2)} W/(m²·K)</b> &nbsp;|&nbsp; q&Prime;(x) = h<sub>x</sub>(T<sub>s</sub> &minus; T<sub>&infin;</sub>) = <b>${formatFlux(probe.qFlux).text}</b><br>
     Analogi Colburn: C<sub>f,x</sub>/2 = <b>${probe.cfHalf.toFixed(5)}</b> vs St<sub>x</sub>Pr<sup>2/3</sup> = <b>${probe.j_H.toFixed(5)}</b> (beza ${probe.colburnDiffPct.toFixed(1)}%)</div>
 
     <b>Langkah 5 — Prestasi Keseluruhan Plat (L = ${params.L.toFixed(2)} m, per unit lebar W = 1 m):</b>
-    <div class="eq">F<sub>D</sub>/W = &int;<sub>0</sub><sup>L</sup> &tau;<sub>w</sub>(x) dx = <b>${res.dragPerWidth.toFixed(3)} N/m</b> (C&#772;<sub>f</sub> = ${res.Cf_avg.toFixed(5)}) &nbsp;|&nbsp; h&#772;<sub>L</sub> = <b>${res.h_avg.toFixed(2)} W/(m²·K)</b> &nbsp;|&nbsp; Q&#775;/W = <b>${res.Q_kW_perWidth.toFixed(2)} kW/m</b></div>
+    <div class="eq">F<sub>D</sub>/W = &int;<sub>0</sub><sup>L</sup> &tau;<sub>w</sub>(x) dx = <b>${formatDrag(res.dragPerWidth).text}</b> (C&#772;<sub>f</sub> = ${res.Cf_avg.toFixed(5)}) &nbsp;|&nbsp; h&#772;<sub>L</sub> = <b>${res.h_avg.toFixed(2)} W/(m²·K)</b> &nbsp;|&nbsp; Q&#775;/W = <b>${formatHeatRate(res.Q_perWidth).text}</b></div>
   </div>
   <div class="sc-grid">${sanityCards}</div>
 
@@ -393,7 +394,7 @@ export function generateOfflineReportHTML(res, comp) {
       <tbody>
         <tr><td>Nombor Reynolds (Re<sub>x</sub>)</td><td>${fmtSci(probe.Re_x)}</td><td></td><td></td></tr>
         <tr><td>Ketebalan &delta;(x) &amp; &delta;<sub>t</sub>(x) (mm)</td><td>${probe.deltaMm.toFixed(2)} / ${probe.deltaTMm.toFixed(2)}</td><td></td><td></td></tr>
-        <tr><td>Tegasan Ricih &tau;<sub>w</sub> (Pa)</td><td>${probe.tauW.toFixed(4)}</td><td></td><td></td></tr>
+        <tr><td>Tegasan Ricih &tau;<sub>w</sub></td><td>${formatShear(probe.tauW).text}</td><td></td><td></td></tr>
         <tr><td>Pekali Perolakan h<sub>x</sub> (W/m²·K)</td><td>${probe.h_x.toFixed(2)}</td><td></td><td></td></tr>
       </tbody>
     </table>

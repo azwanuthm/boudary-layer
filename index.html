@@ -110,17 +110,21 @@
         <aside class="lg:col-span-3 space-y-3">
           <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm space-y-3">
 
-            <!-- 1. Pilihan Bendalir -->
+            <!-- 1. Pilihan Bendalir (Sifat Dinamik pada Suhu Filem T_f) -->
             <div>
-              <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center justify-between gap-1 mb-1.5">
                 <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">1. Jenis Bendalir</p>
-                <span id="badgeFluidPr" class="text-[10px] font-bold font-mono bg-orange-50 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded">Pr = 0.73</span>
+                <span id="badgeFluidPr" class="text-[10px] font-bold font-mono bg-orange-50 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded">Pr = 0.72</span>
               </div>
               <div class="grid grid-cols-2 gap-1.5">
-                <button type="button" data-fluid="air" class="fluid-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition">💨 Udara 20°C</button>
-                <button type="button" data-fluid="water" class="fluid-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition">💧 Air 20°C</button>
-                <button type="button" data-fluid="oil" class="fluid-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition">🛢️ Minyak 60°C</button>
-                <button type="button" data-fluid="liquid_metal" class="fluid-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition">🔥 Natrium 200°C</button>
+                <button type="button" data-fluid="air" class="fluid-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition">💨 Udara</button>
+                <button type="button" data-fluid="water" class="fluid-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition">💧 Air</button>
+                <button type="button" data-fluid="oil" class="fluid-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition">🛢️ Minyak Enjin</button>
+                <button type="button" data-fluid="liquid_metal" class="fluid-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition">🔥 Natrium Cecair</button>
+              </div>
+              <div class="mt-1.5 flex items-center justify-between text-[10px] bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-md px-2 py-1">
+                <span>⚡ Sifat dinamik @ <b>T<sub>f</sub> = (T<sub>s</sub>+T<sub>&infin;</sub>)/2</b></span>
+                <b id="badgeFluidTfilm" class="font-mono">50.0°C</b>
               </div>
             </div>
 
@@ -220,13 +224,17 @@
               <canvas id="flatPlateCanvas" class="block w-full touch-none-canvas"></canvas>
             </div>
 
-            <!-- Petunjuk Visual 1 Baris -->
+            <!-- Petunjuk Visual 1 Baris (Palet Terpisah: Ungu=Bergelora, Oren/Merah=Haba) -->
             <div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-slate-600 font-medium">
               <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-sm bg-sky-500 inline-block"></span>Laminar</span>
               <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-sm bg-amber-500 inline-block"></span>Peralihan</span>
-              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-sm bg-rose-500 inline-block"></span>Bergelora</span>
-              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1.5 rounded-sm bg-rose-900/70 inline-block"></span>Sublapisan Likat</span>
-              <span class="inline-flex items-center gap-1"><span class="w-3 border-t-2 border-dashed border-orange-600 inline-block"></span>Lapisan Terma &delta;<sub>t</sub></span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2 rounded-sm bg-violet-600 inline-block"></span>Bergelora</span>
+              <label class="inline-flex items-center gap-1 cursor-pointer select-none bg-violet-50 border border-violet-200 px-1.5 py-0.5 rounded text-violet-900" title="Sublapisan likat sebenar cuma ~1–2% daripada δ; dibesarkan ~8% di kanvas supaya kelihatan">
+                <input type="checkbox" id="chkSublayer" checked class="w-3 h-3 accent-violet-700 rounded" />
+                <span class="w-2 h-1.5 rounded-sm bg-violet-950/75 inline-block"></span>
+                <span>Sublapisan Likat <span class="text-[9px] text-violet-600">(dibesarkan)</span></span>
+              </label>
+              <span class="inline-flex items-center gap-1"><span class="w-3 border-t-2 border-dashed border-orange-600 inline-block"></span>Haba / Terma &delta;<sub>t</sub></span>
             </div>
           </div>
 
@@ -255,9 +263,9 @@
                 <div class="text-[9px] font-bold text-orange-700 uppercase">&delta;<sub>t</sub>(x)</div>
                 <div id="prDeltaT" class="text-[11px] font-extrabold text-orange-900 font-mono mt-0.5">--</div>
               </div>
-              <div class="bg-rose-50 border border-rose-200 rounded-lg p-1.5">
-                <div class="text-[9px] font-bold text-rose-700 uppercase">&tau;<sub>w</sub>(x)</div>
-                <div id="prTau" class="text-[11px] font-extrabold text-rose-900 font-mono mt-0.5">--</div>
+              <div class="bg-violet-50 border border-violet-200 rounded-lg p-1.5">
+                <div class="text-[9px] font-bold text-violet-700 uppercase">&tau;<sub>w</sub>(x)</div>
+                <div id="prTau" class="text-[11px] font-extrabold text-violet-900 font-mono mt-0.5">--</div>
               </div>
               <div class="bg-slate-50 border border-slate-200 rounded-lg p-1.5">
                 <div class="text-[9px] font-bold text-slate-600 uppercase">C<sub>f,x</sub></div>
@@ -322,6 +330,11 @@
                 🔓 Kunci Paksi
               </button>
             </div>
+            <div id="graf1ProbeStrip" class="flex flex-wrap items-center justify-between gap-1 bg-slate-50 border border-slate-200/80 rounded-lg px-2 py-1 mb-1.5 text-[10px] font-mono">
+              <span class="text-slate-500 font-sans font-semibold">@ Prob <b id="g1ProbX" class="font-mono text-slate-800">0.90m</b>:</span>
+              <span class="text-violet-700 font-bold">C<sub>f,x</sub> = <span id="g1CfVal">--</span></span>
+              <span class="text-emerald-700 font-bold">h<sub>x</sub> = <span id="g1HVal">--</span></span>
+            </div>
             <div class="relative h-48 w-full">
               <canvas id="analogyChart"></canvas>
             </div>
@@ -343,8 +356,8 @@
                 <b id="valSlopeDimless" class="text-amber-800">--</b> <span class="text-[9.5px] font-sans text-slate-500">(malar dlm laminar)</span>
               </div>
               <div>
-                <span class="text-[9.5px] font-sans font-bold text-rose-900 block">Fizikal Sebenar (&part;u/&part;y)<sub>0</sub></span>
-                <b id="valSlopePhys" class="text-rose-700">-- s<sup>-1</sup></b> <span class="text-[9.5px] font-sans text-slate-500">(&prop; &tau;<sub>w</sub>)</span>
+                <span class="text-[9.5px] font-sans font-bold text-violet-900 block">Fizikal Sebenar (&part;u/&part;y)<sub>0</sub></span>
+                <b id="valSlopePhys" class="text-violet-700">-- s<sup>-1</sup></b> <span class="text-[9.5px] font-sans text-slate-500">(&prop; &tau;<sub>w</sub>)</span>
               </div>
             </div>
           </div>
@@ -360,11 +373,11 @@
               <div class="grid grid-cols-2 gap-2">
                 <div class="bg-slate-800/90 rounded-lg p-2.5 border border-slate-700">
                   <div class="text-[10px] text-slate-400 uppercase font-semibold">Daya Seretan F<sub>D</sub>/W</div>
-                  <div class="text-lg font-extrabold text-rose-400 font-mono mt-0.5"><span id="kpiDrag">--</span><span class="text-xs text-slate-400 ml-1">N/m</span></div>
+                  <div class="text-lg font-extrabold text-violet-400 font-mono mt-0.5"><span id="kpiDrag">--</span><span id="kpiDragUnit" class="text-xs text-slate-400 ml-1">N/m</span></div>
                 </div>
                 <div class="bg-slate-800/90 rounded-lg p-2.5 border border-slate-700">
                   <div class="text-[10px] text-slate-400 uppercase font-semibold">Kadar Haba Q&#775;/W</div>
-                  <div class="text-lg font-extrabold text-emerald-400 font-mono mt-0.5"><span id="kpiHeat">--</span><span class="text-xs text-slate-400 ml-1">kW/m</span></div>
+                  <div class="text-lg font-extrabold text-emerald-400 font-mono mt-0.5"><span id="kpiHeat">--</span><span id="kpiHeatUnit" class="text-xs text-slate-400 ml-1">kW/m</span></div>
                 </div>
               </div>
 
@@ -383,7 +396,7 @@
                 </div>
                 <div class="bg-slate-800/70 rounded-lg p-1.5 border border-slate-700/80">
                   <div class="text-[9px] text-slate-400 uppercase font-bold">x<sub>c2</sub></div>
-                  <div id="kpiXc2" class="text-[11px] font-extrabold text-rose-300 font-mono mt-0.5">--</div>
+                  <div id="kpiXc2" class="text-[11px] font-extrabold text-violet-300 font-mono mt-0.5">--</div>
                 </div>
               </div>
             </div>
